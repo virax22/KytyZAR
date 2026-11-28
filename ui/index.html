@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>KytyZAR</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-name">KytyZAR</span>
+        <span class="brand-ver" id="app-ver">v1.0.0</span>
+      </div>
+      <nav class="tabs" role="tablist">
+        <button class="tab active" data-tab="pack" data-i18n="tab_pack">Pack</button>
+        <button class="tab" data-tab="extract" data-i18n="tab_extract">Extract</button>
+        <button class="tab" data-tab="inspect" data-i18n="tab_inspect">Inspect</button>
+        <button class="tab" data-tab="log" data-i18n="tab_log">Log</button>
+      </nav>
+      <div class="top-right">
+        <span class="engine-pill" id="engine-status">Checking...</span>
+        <button class="lang-btn" id="lang-toggle" title="Language">EN</button>
+      </div>
+    </header>
+
+    <main class="content">
+      <section class="panel active" id="panel-pack">
+        <div class="card">
+          <div class="card-head">
+            <h2 data-i18n="pack_source_title">Game Folder</h2>
+            <button class="btn btn-secondary btn-sm" id="btn-add-queue" data-i18n="add_to_queue">Add to queue</button>
+          </div>
+          <div class="field-row">
+            <input id="pack-src" class="input mono" type="text" readonly placeholder="Select a decrypted PS4/PS5 game folder..." />
+            <button class="btn btn-secondary" id="btn-pick-pack-src" data-i18n="browse">Browse</button>
+          </div>
+          <div class="field-row">
+            <input id="pack-dst" class="input mono" type="text" placeholder="Output .zar path..." />
+            <button class="btn btn-secondary" id="btn-pick-pack-dst" data-i18n="save_as">Save as</button>
+          </div>
+
+          <div class="game-preview hidden" id="pack-preview">
+            <img id="pack-icon" class="game-icon hidden" alt="" />
+            <div class="preview-meta">
+              <div class="preview-title-row">
+                <strong id="pack-title">-</strong>
+                <span class="badge" id="pack-title-id">-</span>
+                <span class="badge" id="pack-eboot-badge">-</span>
+              </div>
+              <div class="preview-sub mono" id="pack-stats">-</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card hidden" id="queue-card">
+          <div class="card-head">
+            <h2><span data-i18n="queue_title">Batch Queue</span> (<span id="queue-count">0</span>)</h2>
+            <button class="btn btn-ghost btn-sm" id="btn-clear-queue" data-i18n="clear">Clear</button>
+          </div>
+          <div class="queue-list" id="queue-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2 data-i18n="options">Options</h2>
+          </div>
+          <div class="options-grid">
+            <label class="check">
+              <input type="checkbox" id="opt-auto-name" checked />
+              <span data-i18n="opt_auto_name">Auto-name with Title ID</span>
+            </label>
+            <label class="check">
+              <input type="checkbox" id="opt-verify-after" checked />
+              <span data-i18n="opt_verify_after">Verify SHA-256 after packing</span>
+            </label>
+            <label class="check">
+              <input type="checkbox" id="opt-overwrite" />
+              <span data-i18n="opt_overwrite">Overwrite existing .zar file</span>
+            </label>
+            <label class="check">
+              <input type="checkbox" id="opt-open-done" />
+              <span data-i18n="opt_open_done">Open output folder when done</span>
+            </label>
+            <label class="check check-warn">
+              <input type="checkbox" id="opt-delete-src" />
+              <span data-i18n="opt_delete_src">Delete source folder after verified pack</span>
+            </label>
+            <div class="select-row">
+              <label for="opt-priority" data-i18n="opt_priority">CPU Priority</label>
+              <select id="opt-priority" class="select">
+                <option value="below_normal">Below Normal</option>
+                <option value="normal" selected>Normal</option>
+                <option value="high">High</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="action-bar">
+          <button class="btn btn-primary" id="btn-start-pack" data-i18n="start_pack">Pack to .zar</button>
+          <button class="btn btn-danger hidden" id="btn-cancel-pack" data-i18n="cancel">Cancel</button>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-extract">
+        <div class="card">
+          <div class="card-head">
+            <h2 data-i18n="extract_source_title">ZArchive File (.zar)</h2>
+          </div>
+          <div class="field-row">
+            <input id="ext-src" class="input mono" type="text" readonly placeholder="Select a .zar archive..." />
+            <button class="btn btn-secondary" id="btn-pick-ext-src" data-i18n="browse">Browse</button>
+          </div>
+          <div class="field-row">
+            <input id="ext-dst" class="input mono" type="text" readonly placeholder="Select output directory..." />
+            <button class="btn btn-secondary" id="btn-pick-ext-dst" data-i18n="browse">Browse</button>
+          </div>
+          <div class="zar-summary hidden" id="ext-summary"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2 data-i18n="options">Options</h2>
+          </div>
+          <div class="options-grid">
+            <label class="check">
+              <input type="checkbox" id="ext-verify-before" checked />
+              <span data-i18n="ext_verify_before">Verify SHA-256 before extracting</span>
+            </label>
+            <label class="check">
+              <input type="checkbox" id="ext-subfolder" checked />
+              <span data-i18n="ext_subfolder">Create subfolder named after archive</span>
+            </label>
+            <label class="check">
+              <input type="checkbox" id="ext-open-done" checked />
+              <span data-i18n="opt_open_done">Open output folder when done</span>
+            </label>
+            <div class="select-row">
+              <label for="ext-priority" data-i18n="opt_priority">CPU Priority</label>
+              <select id="ext-priority" class="select">
+                <option value="below_normal">Below Normal</option>
+                <option value="normal" selected>Normal</option>
+                <option value="high">High</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="action-bar">
+          <button class="btn btn-primary" id="btn-start-extract" data-i18n="start_extract">Extract Archive</button>
+          <button class="btn btn-danger hidden" id="btn-cancel-extract" data-i18n="cancel">Cancel</button>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-inspect">
+        <div class="card">
+          <div class="card-head">
+            <h2 data-i18n="inspect_title">Inspect Folder or .zar Archive</h2>
+          </div>
+          <div class="inspect-actions">
+            <button class="btn btn-secondary" id="btn-inspect-folder" data-i18n="inspect_folder">Inspect Game Folder</button>
+            <button class="btn btn-secondary" id="btn-inspect-zar" data-i18n="inspect_zar">Inspect .zar File</button>
+            <button class="btn btn-primary hidden" id="btn-verify-zar" data-i18n="verify_sha">Run Full SHA-256 Check</button>
+          </div>
+          <div id="inspect-result" class="inspect-result hidden"></div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-log">
+        <div class="card log-card">
+          <div class="card-head">
+            <h2 data-i18n="log_title">Activity Log</h2>
+            <div class="head-actions">
+              <button class="btn btn-secondary btn-sm" id="btn-copy-log" data-i18n="copy">Copy</button>
+              <button class="btn btn-ghost btn-sm" id="btn-clear-log" data-i18n="clear">Clear</button>
+            </div>
+          </div>
+          <pre id="log-box" class="log-box mono"></pre>
+        </div>
+      </section>
+    </main>
+
+    <footer class="status-bar" id="status-bar">
+      <div class="status-top">
+        <span id="status-text" class="status-text">Idle</span>
+        <span id="status-metrics" class="status-metrics mono"></span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progress-fill"></div>
+      </div>
+    </footer>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
