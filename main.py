@@ -4,6 +4,7 @@ import ctypes
 import hashlib
 import json
 import os
+import queue
 import re
 import shutil
 import struct
@@ -12,6 +13,8 @@ import sys
 import tempfile
 import threading
 import time
+import tkinter as tk
+from tkinter import filedialog
 
 
 def _unblock_bundled_files():
@@ -47,6 +50,53 @@ PRIORITY_FLAGS = {
     "normal": 0x00000020,
     "high": 0x00000080,
 }
+
+
+class _DialogWorker:
+    def __init__(self):
+        self._req_q = queue.Queue()
+        self._busy = threading.Lock()
+        self._thread = threading.Thread(target=self._run, daemon=True)
+        self._thread.start()
+
+    def _run(self):
+        root = None
+        while True:
+            kind, kwargs, reply_q = self._req_q.get()
+            try:
+                if root is None:
+                    root = tk.Tk()
+                    root.withdraw()
+                    root.overrideredirect(True)
+                    root.geometry("0x0+0+0")
+                root.attributes("-topmost", True)
+                root.update_idletasks()
+                if kind == "folder":
+                    res = filedialog.askdirectory(parent=root, **kwargs)
+                elif kind == "open":
+                    res = filedialog.askopenfilename(parent=root, **kwargs)
+                elif kind == "save":
+                    res = filedialog.asksaveasfilename(parent=root, **kwargs)
+                else:
+                    res = ""
+                root.attributes("-topmost", False)
+                root.update_idletasks()
+                reply_q.put((True, os.path.normpath(res) if res else ""))
+            except Exception as exc:
+                reply_q.put((False, str(exc)))
+
+    def ask(self, kind, **kwargs):
+        if not self._busy.acquire(blocking=False):
+            return ""
+        try:
+            reply_q = queue.Queue(maxsize=1)
+            self._req_q.put((kind, kwargs, reply_q))
+            ok, val = reply_q.get()
+            if not ok:
+                raise RuntimeError(val)
+            return val
+        finally:
+            self._busy.release()
 
 
 class IO_COUNTERS(ctypes.Structure):
@@ -357,21 +407,13 @@ def verify_zar_sha256(zar_path, on_progress=None, is_cancelled=None):
     }
 
 
-def _dialog_type(webview_mod, name):
-    fd = getattr(webview_mod, "FileDialog", None)
-    if fd is not None and hasattr(fd, name):
-        return getattr(fd, name)
-    return getattr(webview_mod, f"{name}_DIALOG")
-
-
 class KytyZARApi:
-    def __init__(self, webview_mod):
-        self._wv = webview_mod
-        self.window = None
+    def __init__(self):
         self._lock = threading.Lock()
         self._proc = None
         self._cancel_flag = False
         self._logs = []
+        self._dialogs = _DialogWorker()
         self._state = self._make_idle_state()
 
     def _make_idle_state(self):
@@ -431,40 +473,42 @@ class KytyZARApi:
         return {"ok": True}
 
     def pick_folder(self):
-        if not self.window:
+        try:
+            return self._dialogs.ask("folder", title="Select Folder", mustexist=True)
+        except Exception as exc:
+            self._log(f"Folder dialog error: {exc}")
             return ""
-        res = self.window.create_file_dialog(_dialog_type(self._wv, "FOLDER"))
-        if isinstance(res, (list, tuple)) and res:
-            return res[0]
-        return res if isinstance(res, str) else ""
 
     def pick_zar_file(self):
-        if not self.window:
+        try:
+            return self._dialogs.ask(
+                "open",
+                title="Select ZArchive (.zar)",
+                filetypes=[("ZArchive", "*.zar"), ("All files", "*.*")],
+            )
+        except Exception as exc:
+            self._log(f"Open dialog error: {exc}")
             return ""
-        res = self.window.create_file_dialog(
-            _dialog_type(self._wv, "OPEN"),
-            allow_multiple=False,
-            file_types=("ZArchive (*.zar)", "All files (*.*)"),
-        )
-        if isinstance(res, (list, tuple)) and res:
-            return res[0]
-        return res if isinstance(res, str) else ""
 
     def pick_save_zar(self, suggested_path=""):
-        if not self.window:
+        try:
+            directory = os.path.dirname(suggested_path) if suggested_path else ""
+            filename = os.path.basename(suggested_path) if suggested_path else "game.zar"
+            kwargs = {
+                "title": "Save ZArchive",
+                "defaultextension": ".zar",
+                "initialfile": filename,
+                "filetypes": [("ZArchive", "*.zar"), ("All files", "*.*")],
+            }
+            if directory and os.path.isdir(directory):
+                kwargs["initialdir"] = directory
+            path = self._dialogs.ask("save", **kwargs)
+            if path and not path.lower().endswith(".zar"):
+                path += ".zar"
+            return path
+        except Exception as exc:
+            self._log(f"Save dialog error: {exc}")
             return ""
-        directory = os.path.dirname(suggested_path) if suggested_path else ""
-        filename = os.path.basename(suggested_path) if suggested_path else "game.zar"
-        res = self.window.create_file_dialog(
-            _dialog_type(self._wv, "SAVE"),
-            directory=directory if os.path.isdir(directory) else "",
-            save_filename=filename,
-            file_types=("ZArchive (*.zar)",),
-        )
-        path = res[0] if isinstance(res, (list, tuple)) and res else (res if isinstance(res, str) else "")
-        if path and not path.lower().endswith(".zar"):
-            path += ".zar"
-        return path
 
     def open_in_explorer(self, path):
         if not path or not os.path.exists(path):
@@ -942,6 +986,7 @@ class KytyZARApi:
 
 
 def _run_self_test():
+    assert tk.Tcl().eval("info patchlevel"), "Tcl/Tk unavailable"
     exe = _find_zarchive_exe()
     assert exe, "zarchive.exe not found for self-test"
     with tempfile.TemporaryDirectory() as tmp:
@@ -992,11 +1037,11 @@ def main():
 
     import webview
 
-    api = KytyZARApi(webview)
+    api = KytyZARApi()
     atexit.register(api.shutdown)
 
     ui_index = _resource_path("ui", "index.html")
-    window = webview.create_window(
+    webview.create_window(
         "KytyZAR",
         url=ui_index,
         js_api=api,
@@ -1005,7 +1050,6 @@ def main():
         min_size=(780, 560),
         background_color="#F5F6F8",
     )
-    api._window = window
     webview.start(debug=False)
 
 
