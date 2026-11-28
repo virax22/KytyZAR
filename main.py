@@ -1005,7 +1005,7 @@ def main():
         min_size=(780, 560),
         background_color="#F5F6F8",
     )
-    api.window = window
+    api._window = window
     webview.start(debug=False)
 
 
