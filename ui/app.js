@@ -1,3 +1,5 @@
+const LANGS = ["en", "tr", "ru"];
+
 const I18N = {
   en: {
     tab_pack: "Pack",
@@ -17,6 +19,9 @@ const I18N = {
     opt_open_done: "Open output folder when done",
     opt_delete_src: "Delete source folder after verified pack",
     opt_priority: "CPU Priority",
+    prio_below: "Below Normal",
+    prio_normal: "Normal",
+    prio_high: "High",
     start_pack: "Pack to .zar",
     cancel: "Cancel",
     extract_source_title: "ZArchive File (.zar)",
@@ -29,8 +34,12 @@ const I18N = {
     verify_sha: "Run Full SHA-256 Check",
     log_title: "Activity Log",
     copy: "Copy",
-    engine_ok: "zarchive ready",
-    engine_err: "zarchive missing",
+    ph_pack_src: "Select or drop a decrypted PS4/PS5 game folder...",
+    ph_pack_dst: "Output .zar path...",
+    ph_ext_src: "Select or drop a .zar archive...",
+    ph_ext_dst: "Select output directory...",
+    drop_hint: "Drop a game folder or .zar file",
+    drop_unsupported: "Only game folders and .zar files are supported",
     idle: "Idle",
     preparing: "Preparing...",
     packing: "Packing...",
@@ -59,6 +68,9 @@ const I18N = {
     opt_open_done: "Bitince çıktı klasörünü aç",
     opt_delete_src: "Doğrulama sonrası kaynak klasörü sil",
     opt_priority: "CPU Önceliği",
+    prio_below: "Normalin Altında",
+    prio_normal: "Normal",
+    prio_high: "Yüksek",
     start_pack: ".zar Olarak Paketle",
     cancel: "İptal",
     extract_source_title: "ZArchive Dosyası (.zar)",
@@ -71,8 +83,12 @@ const I18N = {
     verify_sha: "Tam SHA-256 Kontrolü Yap",
     log_title: "İşlem Kaydı",
     copy: "Kopyala",
-    engine_ok: "zarchive hazır",
-    engine_err: "zarchive eksik",
+    ph_pack_src: "Şifresiz PS4/PS5 oyun klasörü seçin veya sürükleyin...",
+    ph_pack_dst: "Çıktı .zar yolu...",
+    ph_ext_src: ".zar arşivi seçin veya sürükleyin...",
+    ph_ext_dst: "Çıktı klasörünü seçin...",
+    drop_hint: "Oyun klasörü veya .zar dosyası bırakın",
+    drop_unsupported: "Sadece oyun klasörleri ve .zar dosyaları desteklenir",
     idle: "Hazır",
     preparing: "Hazırlanıyor...",
     packing: "Sıkıştırılıyor...",
@@ -83,13 +99,64 @@ const I18N = {
     cancelled: "İptal edildi",
     error: "Hata",
   },
+  ru: {
+    tab_pack: "Упаковать",
+    tab_extract: "Извлечь",
+    tab_inspect: "Проверка",
+    tab_log: "Журнал",
+    pack_source_title: "Папка с игрой",
+    add_to_queue: "В очередь",
+    browse: "Обзор",
+    save_as: "Сохранить как",
+    queue_title: "Очередь",
+    clear: "Очистить",
+    options: "Параметры",
+    opt_auto_name: "Автоимя с Title ID",
+    opt_verify_after: "Проверить SHA-256 после упаковки",
+    opt_overwrite: "Перезаписать существующий .zar",
+    opt_open_done: "Открыть папку по завершении",
+    opt_delete_src: "Удалить исходную папку после проверки",
+    opt_priority: "Приоритет ЦП",
+    prio_below: "Ниже обычного",
+    prio_normal: "Обычный",
+    prio_high: "Высокий",
+    start_pack: "Упаковать в .zar",
+    cancel: "Отмена",
+    extract_source_title: "Файл ZArchive (.zar)",
+    ext_verify_before: "Проверить SHA-256 перед извлечением",
+    ext_subfolder: "Создать подпапку с именем архива",
+    start_extract: "Извлечь архив",
+    inspect_title: "Проверка папки или архива .zar",
+    inspect_folder: "Проверить папку игры",
+    inspect_zar: "Проверить файл .zar",
+    verify_sha: "Полная проверка SHA-256",
+    log_title: "Журнал событий",
+    copy: "Копировать",
+    ph_pack_src: "Выберите или перетащите папку с игрой PS4/PS5...",
+    ph_pack_dst: "Путь к файлу .zar...",
+    ph_ext_src: "Выберите или перетащите архив .zar...",
+    ph_ext_dst: "Выберите папку назначения...",
+    drop_hint: "Перетащите папку игры или файл .zar",
+    drop_unsupported: "Поддерживаются только папки игр и файлы .zar",
+    idle: "Готово",
+    preparing: "Подготовка...",
+    packing: "Упаковка...",
+    verifying: "Проверка SHA-256...",
+    extracting: "Извлечение...",
+    done: "Завершено",
+    done_with_errors: "Завершено с ошибками",
+    cancelled: "Отменено",
+    error: "Ошибка",
+  },
 };
 
-let lang = localStorage.getItem("kytyzar_lang") || "en";
+let savedLang = localStorage.getItem("kytyzar_lang") || "en";
+let lang = LANGS.includes(savedLang) ? savedLang : "en";
 let lastPackInspect = null;
 let lastInspectZar = "";
 let queue = [];
 let pollTimer = null;
+let dragDepth = 0;
 
 const $ = (id) => document.getElementById(id);
 
@@ -120,11 +187,30 @@ function applyLang() {
   document.querySelectorAll("[data-i18n]").forEach((el) => {
     el.textContent = t(el.dataset.i18n);
   });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+    el.placeholder = t(el.dataset.i18nPlaceholder);
+  });
   $("lang-toggle").textContent = lang.toUpperCase();
 }
 
 function api() {
   return window.pywebview && window.pywebview.api;
+}
+
+function switchTab(tabName) {
+  document.querySelectorAll(".tab").forEach((b) => {
+    b.classList.toggle("active", b.dataset.tab === tabName);
+  });
+  document.querySelectorAll(".panel").forEach((p) => {
+    p.classList.toggle("active", p.id === `panel-${tabName}`);
+  });
+}
+
+function escapeHtml(s) {
+  return String(s || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
 }
 
 function renderPackPreview(info) {
@@ -196,11 +282,122 @@ function renderInspectResult(html) {
   box.classList.remove("hidden");
 }
 
-function escapeHtml(s) {
-  return String(s || "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+async function loadPackFolder(folder) {
+  if (!folder) return;
+  $("pack-src").value = folder;
+  const info = await api().inspect_folder(folder);
+  lastPackInspect = info.ok ? info : null;
+  renderPackPreview(info);
+  if (info.ok) {
+    $("pack-dst").value = $("opt-auto-name").checked
+      ? info.suggested_zar_auto
+      : info.suggested_zar_plain;
+  }
+}
+
+async function loadExtractZar(zar) {
+  if (!zar) return;
+  $("ext-src").value = zar;
+  if (!$("ext-dst").value.trim()) {
+    const parent = zar.replace(/[\\/][^\\/]+$/, "");
+    if (parent && parent !== zar) $("ext-dst").value = parent;
+  }
+  const info = await api().inspect_zar(zar);
+  const box = $("ext-summary");
+  box.classList.remove("hidden");
+  if (info.ok) {
+    box.innerHTML = `<div class="kv-grid">
+      <span class="kv-k">Size</span><span class="kv-v mono">${fmtBytes(info.size)}</span>
+      <span class="kv-k">Entries</span><span class="kv-v mono">${info.node_count}</span>
+      <span class="kv-k">SHA-256</span><span class="kv-v mono">${escapeHtml(info.sha256)}</span>
+    </div>`;
+  } else {
+    box.innerHTML = `<span class="badge err">Invalid archive: ${escapeHtml(info.error)}</span>`;
+  }
+}
+
+async function runInspectFolder(folder) {
+  if (!folder) return;
+  lastInspectZar = "";
+  $("btn-verify-zar").classList.add("hidden");
+  const info = await api().inspect_folder(folder);
+  if (!info.ok) {
+    renderInspectResult(`<span class="badge err">${escapeHtml(info.error)}</span>`);
+    return;
+  }
+  const ebCls = info.eboot.status === "decrypted" ? "ok" : info.eboot.status === "encrypted" ? "err" : "warn";
+  renderInspectResult(`<div class="kv-grid">
+    <span class="kv-k">Title</span><span class="kv-v">${escapeHtml(info.title || info.folder_name)}</span>
+    <span class="kv-k">Title ID</span><span class="kv-v mono">${escapeHtml(info.title_id || "-")}</span>
+    <span class="kv-k">Version / SDK</span><span class="kv-v mono">${escapeHtml(info.version || "-")} / ${escapeHtml(info.sdk || "-")}</span>
+    <span class="kv-k">eboot.bin</span><span class="kv-v"><span class="badge ${ebCls}">${escapeHtml(info.eboot.status)} ${escapeHtml(info.eboot.kind || "")}</span></span>
+    <span class="kv-k">Total Size</span><span class="kv-v mono">${fmtBytes(info.total_bytes)} (${info.file_count} files, ${info.dir_count} dirs)</span>
+  </div>`);
+}
+
+async function runInspectZar(zar) {
+  if (!zar) return;
+  const info = await api().inspect_zar(zar);
+  if (!info.ok) {
+    lastInspectZar = "";
+    $("btn-verify-zar").classList.add("hidden");
+    renderInspectResult(`<span class="badge err">Invalid .zar: ${escapeHtml(info.error)}</span>`);
+    return;
+  }
+  lastInspectZar = zar;
+  $("btn-verify-zar").classList.remove("hidden");
+  renderInspectResult(`<div class="kv-grid">
+    <span class="kv-k">File</span><span class="kv-v mono">${escapeHtml(info.name)}</span>
+    <span class="kv-k">Size</span><span class="kv-v mono">${fmtBytes(info.size)}</span>
+    <span class="kv-k">Entries</span><span class="kv-v mono">${info.node_count}</span>
+    <span class="kv-k">Compressed Data</span><span class="kv-v mono">${fmtBytes(info.sections.compressed_data)}</span>
+    <span class="kv-k">Footer SHA-256</span><span class="kv-v mono">${escapeHtml(info.sha256)}</span>
+  </div>`);
+}
+
+async function handleDroppedPaths(entries) {
+  if (!entries || !entries.length) return;
+  const activeTab = document.querySelector(".tab.active")?.dataset.tab || "pack";
+  const dirs = entries.filter((e) => e.is_dir);
+  const zars = entries.filter((e) => e.is_zar);
+
+  if (dirs.length) {
+    if (activeTab === "inspect" && dirs.length === 1) {
+      await runInspectFolder(dirs[0].path);
+      return;
+    }
+    switchTab("pack");
+    if (dirs.length === 1) {
+      await loadPackFolder(dirs[0].path);
+    } else {
+      for (const d of dirs) {
+        const info = await api().inspect_folder(d.path);
+        const target = info.ok
+          ? ($("opt-auto-name").checked ? info.suggested_zar_auto : info.suggested_zar_plain)
+          : `${d.path}.zar`;
+        queue.push({
+          source: d.path,
+          target,
+          name: (info.ok && (info.title || info.folder_name)) || d.path,
+        });
+      }
+      renderQueue();
+      await loadPackFolder(dirs[0].path);
+    }
+    return;
+  }
+
+  if (zars.length) {
+    if (activeTab === "inspect") {
+      await runInspectZar(zars[0].path);
+      return;
+    }
+    switchTab("extract");
+    await loadExtractZar(zars[0].path);
+    return;
+  }
+
+  $("status-text").textContent = t("drop_unsupported");
 }
 
 function updateUIState(st) {
@@ -249,6 +446,10 @@ function updateUIState(st) {
       box.scrollTop = box.scrollHeight;
     }
   }
+
+  if (Array.isArray(st.dropped) && st.dropped.length) {
+    handleDroppedPaths(st.dropped);
+  }
 }
 
 async function pollState() {
@@ -259,20 +460,37 @@ async function pollState() {
   } catch (_) {}
 }
 
+function setupDropVisuals() {
+  const overlay = $("drop-overlay");
+  window.addEventListener("dragenter", (e) => {
+    e.preventDefault();
+    dragDepth += 1;
+    overlay.classList.remove("hidden");
+  });
+  window.addEventListener("dragover", (e) => {
+    e.preventDefault();
+  });
+  window.addEventListener("dragleave", () => {
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0) overlay.classList.add("hidden");
+  });
+  window.addEventListener("drop", (e) => {
+    e.preventDefault();
+    dragDepth = 0;
+    overlay.classList.add("hidden");
+  });
+}
+
 async function init() {
   applyLang();
+  setupDropVisuals();
 
   document.querySelectorAll(".tab").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
-      document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
-      btn.classList.add("active");
-      $(`panel-${btn.dataset.tab}`).classList.add("active");
-    });
+    btn.addEventListener("click", () => switchTab(btn.dataset.tab));
   });
 
   $("lang-toggle").addEventListener("click", () => {
-    lang = lang === "en" ? "tr" : "en";
+    lang = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length];
     localStorage.setItem("kytyzar_lang", lang);
     applyLang();
   });
@@ -292,16 +510,7 @@ async function init() {
 
   $("btn-pick-pack-src").addEventListener("click", async () => {
     const folder = await api().pick_folder();
-    if (!folder) return;
-    $("pack-src").value = folder;
-    const info = await api().inspect_folder(folder);
-    lastPackInspect = info.ok ? info : null;
-    renderPackPreview(info);
-    if (info.ok) {
-      $("pack-dst").value = $("opt-auto-name").checked
-        ? info.suggested_zar_auto
-        : info.suggested_zar_plain;
-    }
+    await loadPackFolder(folder);
   });
 
   $("btn-pick-pack-dst").addEventListener("click", async () => {
@@ -345,20 +554,7 @@ async function init() {
 
   $("btn-pick-ext-src").addEventListener("click", async () => {
     const zar = await api().pick_zar_file();
-    if (!zar) return;
-    $("ext-src").value = zar;
-    const info = await api().inspect_zar(zar);
-    const box = $("ext-summary");
-    box.classList.remove("hidden");
-    if (info.ok) {
-      box.innerHTML = `<div class="kv-grid">
-        <span class="kv-k">Size</span><span class="kv-v mono">${fmtBytes(info.size)}</span>
-        <span class="kv-k">Entries</span><span class="kv-v mono">${info.node_count}</span>
-        <span class="kv-k">SHA-256</span><span class="kv-v mono">${escapeHtml(info.sha256)}</span>
-      </div>`;
-    } else {
-      box.innerHTML = `<span class="badge err">Invalid archive: ${escapeHtml(info.error)}</span>`;
-    }
+    await loadExtractZar(zar);
   });
 
   $("btn-pick-ext-dst").addEventListener("click", async () => {
@@ -380,43 +576,12 @@ async function init() {
 
   $("btn-inspect-folder").addEventListener("click", async () => {
     const folder = await api().pick_folder();
-    if (!folder) return;
-    lastInspectZar = "";
-    $("btn-verify-zar").classList.add("hidden");
-    const info = await api().inspect_folder(folder);
-    if (!info.ok) {
-      renderInspectResult(`<span class="badge err">${escapeHtml(info.error)}</span>`);
-      return;
-    }
-    const ebCls = info.eboot.status === "decrypted" ? "ok" : info.eboot.status === "encrypted" ? "err" : "warn";
-    renderInspectResult(`<div class="kv-grid">
-      <span class="kv-k">Title</span><span class="kv-v">${escapeHtml(info.title || info.folder_name)}</span>
-      <span class="kv-k">Title ID</span><span class="kv-v mono">${escapeHtml(info.title_id || "-")}</span>
-      <span class="kv-k">Version / SDK</span><span class="kv-v mono">${escapeHtml(info.version || "-")} / ${escapeHtml(info.sdk || "-")}</span>
-      <span class="kv-k">eboot.bin</span><span class="kv-v"><span class="badge ${ebCls}">${escapeHtml(info.eboot.status)} ${escapeHtml(info.eboot.kind || "")}</span></span>
-      <span class="kv-k">Total Size</span><span class="kv-v mono">${fmtBytes(info.total_bytes)} (${info.file_count} files, ${info.dir_count} dirs)</span>
-    </div>`);
+    await runInspectFolder(folder);
   });
 
   $("btn-inspect-zar").addEventListener("click", async () => {
     const zar = await api().pick_zar_file();
-    if (!zar) return;
-    const info = await api().inspect_zar(zar);
-    if (!info.ok) {
-      lastInspectZar = "";
-      $("btn-verify-zar").classList.add("hidden");
-      renderInspectResult(`<span class="badge err">Invalid .zar: ${escapeHtml(info.error)}</span>`);
-      return;
-    }
-    lastInspectZar = zar;
-    $("btn-verify-zar").classList.remove("hidden");
-    renderInspectResult(`<div class="kv-grid">
-      <span class="kv-k">File</span><span class="kv-v mono">${escapeHtml(info.name)}</span>
-      <span class="kv-k">Size</span><span class="kv-v mono">${fmtBytes(info.size)}</span>
-      <span class="kv-k">Entries</span><span class="kv-v mono">${info.node_count}</span>
-      <span class="kv-k">Compressed Data</span><span class="kv-v mono">${fmtBytes(info.sections.compressed_data)}</span>
-      <span class="kv-k">Footer SHA-256</span><span class="kv-v mono">${escapeHtml(info.sha256)}</span>
-    </div>`);
+    await runInspectZar(zar);
   });
 
   $("btn-verify-zar").addEventListener("click", async () => {
@@ -432,12 +597,6 @@ async function init() {
     await api().clear_logs();
     $("log-box").textContent = "";
   });
-
-  const env = await api().get_env_info();
-  $("app-ver").textContent = `v${env.version}`;
-  const pill = $("engine-status");
-  pill.textContent = env.engine_ok ? t("engine_ok") : t("engine_err");
-  pill.classList.add(env.engine_ok ? "ok" : "err");
 
   pollTimer = setInterval(pollState, 300);
 }
