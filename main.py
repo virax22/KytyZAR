@@ -413,6 +413,7 @@ class KytyZARApi:
         self._proc = None
         self._cancel_flag = False
         self._logs = []
+        self._dropped = []
         self._dialogs = _DialogWorker()
         self._state = self._make_idle_state()
 
@@ -452,12 +453,27 @@ class KytyZARApi:
         with self._lock:
             self._state.update(kwargs)
 
+    def _push_drop(self, paths):
+        items = []
+        for raw in paths:
+            p = os.path.normpath(raw)
+            if os.path.exists(p):
+                items.append({
+                    "path": p,
+                    "is_dir": os.path.isdir(p),
+                    "is_zar": os.path.isfile(p) and p.lower().endswith(".zar"),
+                })
+        if items:
+            with self._lock:
+                self._dropped.extend(items)
+            self._log(f"Dropped {len(items)} item(s).")
+
     def get_env_info(self):
         exe = _find_zarchive_exe()
         return {
             "engine_ok": bool(exe),
             "engine_path": exe or "",
-            "version": "1.0.0",
+            "version": "0.9.5",
         }
 
     def get_state(self):
@@ -465,6 +481,8 @@ class KytyZARApi:
             data = dict(self._state)
             data["queue_items"] = [dict(x) for x in self._state["queue_items"]]
             data["logs"] = list(self._logs)
+            data["dropped"] = list(self._dropped)
+            self._dropped.clear()
             return data
 
     def clear_logs(self):
@@ -985,7 +1003,41 @@ class KytyZARApi:
             self._update(running=False, phase="error", error=str(exc))
 
 
+def _bind_dnd(window, api):
+    if getattr(window, "_dnd_bound", False):
+        return
+    try:
+        from webview.dom import DOMEventHandler
+    except Exception as exc:
+        api._log(f"Drag & drop unavailable: {exc}")
+        return
+
+    def _on_drag(e):
+        pass
+
+    def _on_drop(e):
+        try:
+            dt = e.get("dataTransfer") if isinstance(e, dict) else {}
+            files = (dt or {}).get("files") or []
+            paths = [
+                f["pywebviewFullPath"]
+                for f in files
+                if isinstance(f, dict) and f.get("pywebviewFullPath")
+            ]
+            if paths:
+                api._push_drop(paths)
+        except Exception as exc:
+            api._log(f"Drop error: {exc}")
+
+    window.dom.document.events.dragenter += DOMEventHandler(_on_drag, True, False)
+    window.dom.document.events.dragover += DOMEventHandler(_on_drag, True, False, debounce=500)
+    window.dom.document.events.drop += DOMEventHandler(_on_drop, True, False)
+    window._dnd_bound = True
+
+
 def _run_self_test():
+    from webview.dom import DOMEventHandler
+    assert DOMEventHandler is not None, "DOMEventHandler missing"
     assert tk.Tcl().eval("info patchlevel"), "Tcl/Tk unavailable"
     exe = _find_zarchive_exe()
     assert exe, "zarchive.exe not found for self-test"
@@ -1041,7 +1093,7 @@ def main():
     atexit.register(api.shutdown)
 
     ui_index = _resource_path("ui", "index.html")
-    webview.create_window(
+    window = webview.create_window(
         "KytyZAR",
         url=ui_index,
         js_api=api,
@@ -1050,6 +1102,7 @@ def main():
         min_size=(780, 560),
         background_color="#F5F6F8",
     )
+    window.events.loaded += lambda *args: _bind_dnd(window, api)
     webview.start(debug=False)
 
 
