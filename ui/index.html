@@ -7,11 +7,14 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <div class="drop-overlay hidden" id="drop-overlay">
+    <div class="drop-box" data-i18n="drop_hint">Drop a game folder or .zar file</div>
+  </div>
+
   <div class="app">
     <header class="topbar">
       <div class="brand">
         <span class="brand-name">KytyZAR</span>
-        <span class="brand-ver" id="app-ver">v1.0.0</span>
       </div>
       <nav class="tabs" role="tablist">
         <button class="tab active" data-tab="pack" data-i18n="tab_pack">Pack</button>
@@ -20,7 +23,6 @@
         <button class="tab" data-tab="log" data-i18n="tab_log">Log</button>
       </nav>
       <div class="top-right">
-        <span class="engine-pill" id="engine-status">Checking...</span>
         <button class="lang-btn" id="lang-toggle" title="Language">EN</button>
       </div>
     </header>
@@ -33,11 +35,11 @@
             <button class="btn btn-secondary btn-sm" id="btn-add-queue" data-i18n="add_to_queue">Add to queue</button>
           </div>
           <div class="field-row">
-            <input id="pack-src" class="input mono" type="text" readonly placeholder="Select a decrypted PS4/PS5 game folder..." />
+            <input id="pack-src" class="input mono" type="text" readonly data-i18n-placeholder="ph_pack_src" placeholder="Select or drop a decrypted PS4/PS5 game folder..." />
             <button class="btn btn-secondary" id="btn-pick-pack-src" data-i18n="browse">Browse</button>
           </div>
           <div class="field-row">
-            <input id="pack-dst" class="input mono" type="text" placeholder="Output .zar path..." />
+            <input id="pack-dst" class="input mono" type="text" data-i18n-placeholder="ph_pack_dst" placeholder="Output .zar path..." />
             <button class="btn btn-secondary" id="btn-pick-pack-dst" data-i18n="save_as">Save as</button>
           </div>
 
@@ -90,9 +92,9 @@
             <div class="select-row">
               <label for="opt-priority" data-i18n="opt_priority">CPU Priority</label>
               <select id="opt-priority" class="select">
-                <option value="below_normal">Below Normal</option>
-                <option value="normal" selected>Normal</option>
-                <option value="high">High</option>
+                <option value="below_normal" data-i18n="prio_below">Below Normal</option>
+                <option value="normal" selected data-i18n="prio_normal">Normal</option>
+                <option value="high" data-i18n="prio_high">High</option>
               </select>
             </div>
           </div>
@@ -110,11 +112,11 @@
             <h2 data-i18n="extract_source_title">ZArchive File (.zar)</h2>
           </div>
           <div class="field-row">
-            <input id="ext-src" class="input mono" type="text" readonly placeholder="Select a .zar archive..." />
+            <input id="ext-src" class="input mono" type="text" readonly data-i18n-placeholder="ph_ext_src" placeholder="Select or drop a .zar archive..." />
             <button class="btn btn-secondary" id="btn-pick-ext-src" data-i18n="browse">Browse</button>
           </div>
           <div class="field-row">
-            <input id="ext-dst" class="input mono" type="text" readonly placeholder="Select output directory..." />
+            <input id="ext-dst" class="input mono" type="text" readonly data-i18n-placeholder="ph_ext_dst" placeholder="Select output directory..." />
             <button class="btn btn-secondary" id="btn-pick-ext-dst" data-i18n="browse">Browse</button>
           </div>
           <div class="zar-summary hidden" id="ext-summary"></div>
@@ -140,9 +142,9 @@
             <div class="select-row">
               <label for="ext-priority" data-i18n="opt_priority">CPU Priority</label>
               <select id="ext-priority" class="select">
-                <option value="below_normal">Below Normal</option>
-                <option value="normal" selected>Normal</option>
-                <option value="high">High</option>
+                <option value="below_normal" data-i18n="prio_below">Below Normal</option>
+                <option value="normal" selected data-i18n="prio_normal">Normal</option>
+                <option value="high" data-i18n="prio_high">High</option>
               </select>
             </div>
           </div>
